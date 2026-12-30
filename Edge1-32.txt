@@ -1,0 +1,281 @@
+!
+hostname Edge1
+!
+boot-start-marker
+boot-end-marker
+!
+!
+!
+no aaa new-model
+!
+!
+!         
+!
+!
+!
+!
+no ip domain lookup
+ip domain name ontariotechu.ca
+!
+!
+!
+login block-for 120 attempts 3 within 60
+login on-success log
+ipv6 unicast-routing
+!
+!
+!
+!
+!
+!
+!
+subscriber templating
+vtp version 1
+multilink bundle-name authenticated
+!         
+!
+!
+crypto pki trustpoint TP-self-signed-3994080392
+ enrollment selfsigned
+ subject-name cn=IOS-Self-Signed-Certificate-3994080392
+ revocation-check none
+ rsakeypair TP-self-signed-3994080392
+!
+!
+!
+license udi pid C8200L-1N-4T sn FJC3005196M
+memory free low-watermark processor 67706
+!
+diagnostic bootup level minimal
+!
+spanning-tree extend system-id
+!
+username admin privilege 15 password 0 CaseStudy2026
+!
+redundancy
+ mode none
+!
+!
+!
+!
+!
+!
+!
+!
+interface Loopback0
+ ip address 10.32.255.3 255.255.255.255
+ ipv6 address FE80::3 link-local
+ ipv6 address 2001:DB8:32:FFFF::3/128
+ no shut
+!
+interface Loopback10
+ description Offset list target 
+ ip address 10.160.42.3 255.255.255.0
+ no shut
+!
+interface GigabitEthernet0/0/0
+ ip address 10.32.8.13 255.255.255.252
+ ip nat inside
+ negotiation auto
+ ipv6 address FE80::3 link-local
+ ipv6 address 2001:DB8:32:9::2/64
+ no shut
+!
+interface GigabitEthernet0/0/1
+ no ip address
+ negotiation auto
+ no shut
+!
+interface GigabitEthernet0/0/1.100
+ description INET 
+ encapsulation dot1Q 100
+ ip address 100.67.32.1 255.255.255.248
+ ip nat outside
+ ipv6 address FE80::3 link-local
+ ipv6 address 2001:DB8:32:ABCD::1/64
+!
+interface GigabitEthernet0/0/1.200
+ description WAN 
+ encapsulation dot1Q 200
+ ip address 172.16.32.1 255.255.255.252
+ ip nat inside
+ ipv6 address FE80::3 link-local
+ ipv6 address 2001:DB8:32:CAFE::1/64
+!
+interface GigabitEthernet0/0/2
+ no ip address
+ shutdown
+ negotiation auto
+!
+interface GigabitEthernet0/0/3
+ no ip address
+ shutdown
+ negotiation auto
+!
+interface Serial0/1/0
+ bandwidth 1544
+ ip address 10.32.8.6 255.255.255.252
+ ip nat inside
+ ipv6 address FE80::3 link-local
+ ipv6 address 2001:DB8:32:B::2/64
+ clock rate 64000
+ no shut
+!         
+interface Serial0/1/1
+ bandwidth 1544
+ ip address 10.32.8.10 255.255.255.252
+ ip nat inside
+ ipv6 address FE80::3 link-local
+ ipv6 address 2001:DB8:32:8::2/64
+ clock rate 64000
+ no shut
+!
+!
+router eigrp OntarioTech2026
+ !
+ address-family ipv4 unicast autonomous-system 532
+  !
+  af-interface default
+   authentication mode hmac-sha-256 Case$tudy26
+   hello-interval 1
+   hold-time 5
+  exit-af-interface
+  !
+  af-interface Loopback0
+   passive-interface
+  exit-af-interface
+  !       
+  af-interface Loopback10
+   passive-interface
+  exit-af-interface
+  !
+  topology base
+   redistribute ospfv3 32 metric 1000000 100 255 1 1500
+   redistribute static
+  exit-af-topology
+  network 10.32.8.6 0.0.0.0
+  network 10.32.8.10 0.0.0.0
+  network 10.32.8.13 0.0.0.0
+  network 10.32.255.3 0.0.0.0
+  network 10.160.42.3 0.0.0.0
+  eigrp router-id 32.3.3.3
+ exit-address-family
+ !
+ address-family ipv6 unicast autonomous-system 532
+  !
+  af-interface default
+   authentication mode hmac-sha-256 Case$tudy26
+   hello-interval 1
+   hold-time 5
+  exit-af-interface
+  !
+  af-interface Loopback0
+   passive-interface
+  exit-af-interface
+  !
+  af-interface GigabitEthernet0/0/1.100
+   shutdown
+  exit-af-interface
+  !
+  af-interface GigabitEthernet0/0/1.200
+   shutdown
+  exit-af-interface
+  !
+  topology base
+   default-metric 1000000 100 255 1 1500
+   redistribute ospf 32 metric 1000000 100 255 1 1500
+   redistribute static
+  exit-af-topology
+  eigrp router-id 32.3.3.3
+ exit-address-family
+!
+router ospfv3 32
+ !        
+ address-family ipv4 unicast
+ exit-address-family
+!
+router ospfv3 1
+ !
+ address-family ipv4 unicast
+ exit-address-family
+!
+router bgp 65032
+ bgp router-id 32.3.3.3
+ bgp log-neighbor-changes
+ neighbor 2001:DB8:32:CAFE::2 remote-as 65525
+ neighbor 172.16.32.2 remote-as 65525
+ !
+ address-family ipv4
+  network 10.32.0.0 mask 255.255.248.0
+  network 173.16.32.0 mask 255.255.255.252
+  no neighbor 2001:DB8:32:CAFE::2 activate
+  neighbor 172.16.32.2 activate
+  neighbor 172.16.32.2 route-map ISP-LOCAL-PREF in
+ exit-address-family
+ !
+ address-family ipv6
+  network 2001:DB8:32::/61
+  neighbor 2001:DB8:32:CAFE::2 activate
+  neighbor 2001:DB8:32:CAFE::2 route-map ISP-LOCAL-PREF in
+ exit-address-family
+!
+ip local policy route-map LOCAP-PBR-EDGE1
+ip http server
+ip http authentication local
+ip http secure-server
+ip forward-protocol nd
+ip nat inside source static 10.180.10.1 100.67.32.4
+ip nat inside source list EDGE1-NAT interface GigabitEthernet0/0/1.100 overload
+ip route 0.0.0.0 0.0.0.0 GigabitEthernet0/0/1.100 100.67.32.2
+ip ssh version 2
+!
+!
+ip access-list standard EDGE1-NAT
+ 10 permit 10.32.0.0 0.0.255.255
+!
+ip access-list extended PBR-EDGE1-CORE1
+ 10 permit ip host 10.32.255.3 host 10.32.255.1
+!
+ipv6 route ::/0 GigabitEthernet0/0/1.100 2001:DB8:32:ABCD::2
+!
+route-map ISP-LOCAL-PREF permit 10 
+ set local-preference 369
+!
+route-map LOCAL-PBR-EDGE1 permit 10 
+ match ip address PBR-EDGE1-CORE1
+ set interface Serial0/1/1
+!
+!
+!
+control-plane
+!
+!
+line con 0
+ exec-timeout 0 0
+ logging synchronous
+ stopbits 1
+line aux 0
+line vty 0 4
+ exec-timeout 5 0
+ login local
+ transport input ssh
+line vty 5 15
+ exec-timeout 5 0
+ login local
+ transport input ssh
+!
+call-home
+ ! If contact email address in call-home is configured as sch-smart-licensing@cisco.com
+ ! the email address configured in Cisco Smart License Portal will be used as contact email address to send SCH notifications.
+ contact-email-addr sch-smart-licensing@cisco.com
+ profile "CiscoTAC-1"
+  active
+  destination transport-method http
+!
+!
+!
+!
+!
+!
+end
+

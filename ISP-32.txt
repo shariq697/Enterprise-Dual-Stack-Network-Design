@@ -1,0 +1,197 @@
+!
+hostname ISP
+!
+boot-start-marker
+boot-end-marker
+!
+!
+vrf definition INET
+ rd 65032:1
+ !
+ address-family ipv4
+ exit-address-family
+ !
+ address-family ipv6
+ exit-address-family
+!
+vrf definition WAN
+ rd 65032:2
+ !
+ address-family ipv4
+ exit-address-family
+ !
+ address-family ipv6
+ exit-address-family
+!
+!
+no aaa new-model
+!
+!
+!
+!
+!
+!
+!
+no ip domain lookup
+ip domain name ontariotechu.ca
+!
+!
+!
+login block-for 120 attempts 3 within 60
+login on-success log
+ipv6 unicast-routing
+!
+!
+!
+!
+!
+!
+!
+subscriber templating
+vtp version 1
+multilink bundle-name authenticated
+!
+!
+!
+!
+!
+license udi pid C8200L-1N-4T sn FJC300519M2
+memory free low-watermark processor 67706
+!
+diagnostic bootup level minimal
+!
+spanning-tree extend system-id
+!
+username admin privilege 15 password 0 CaseStudy2026
+!         
+redundancy
+ mode none
+!
+!
+!
+!
+!
+!
+!
+!
+interface Loopback0
+ ip address 10.32.255.4 255.255.255.255
+ ipv6 address FE80::4 link-local
+ ipv6 address 2001:DB8:32:FFFF::4/128
+ no shut
+!
+interface GigabitEthernet0/0/0
+ no ip address
+ negotiation auto
+ no shut
+!
+interface GigabitEthernet0/0/0.50
+ description To Aggregate Network (WAN) 
+ encapsulation dot1Q 50
+ vrf forwarding WAN
+ ip address 199.212.32.32 255.255.255.0
+ ipv6 address 2001:DB8:ACE::32/64
+!
+interface GigabitEthernet0/0/0.60
+ description To Aggregate Network (Internet) 
+ encapsulation dot1Q 60
+ vrf forwarding INET
+ ip address 203.1.1.32 255.255.255.0
+ ipv6 address 2001:DB8::32/64
+!
+interface GigabitEthernet0/0/1
+ no ip address
+ negotiation auto
+ no shut
+!
+interface GigabitEthernet0/0/1.100
+ description INET 
+ encapsulation dot1Q 100
+ vrf forwarding INET
+ ip address 100.67.32.2 255.255.255.248
+ ipv6 address FE80::4 link-local
+ ipv6 address 2001:DB8:32:ABCD::2/64
+!
+interface GigabitEthernet0/0/1.200
+ description WAN 
+ encapsulation dot1Q 200
+ vrf forwarding WAN
+ ip address 172.16.32.2 255.255.255.252
+ ipv6 address FE80::4 link-local
+ ipv6 address 2001:DB8:32:CAFE::2/64
+!
+interface GigabitEthernet0/0/2
+ no ip address
+ shutdown
+ negotiation auto
+!
+interface GigabitEthernet0/0/3
+ no ip address
+ shutdown
+ negotiation auto
+!
+router bgp 65525
+ bgp router-id 32.4.4.4
+ bgp log-neighbor-changes
+ !
+ address-family ipv4 vrf WAN
+  neighbor 172.16.32.1 remote-as 65032
+  neighbor 172.16.32.1 activate
+  neighbor 199.212.32.99 remote-as 65525
+  neighbor 199.212.32.99 activate
+  neighbor 199.212.32.99 next-hop-self
+ exit-address-family
+ !
+ address-family ipv6 vrf WAN
+  neighbor 2001:DB8:32:CAFE::1 remote-as 65032
+  neighbor 2001:DB8:32:CAFE::1 activate
+  neighbor 2001:DB8:ACE::99 remote-as 65525
+  neighbor 2001:DB8:ACE::99 activate
+  neighbor 2001:DB8:ACE::99 next-hop-self
+ exit-address-family
+!
+ip http server
+ip http authentication local
+ip http secure-server
+ip forward-protocol nd
+ip route vrf INET 0.0.0.0 0.0.0.0 GigabitEthernet0/0/0.60 203.1.1.254
+ip ssh version 2
+!
+!
+!         
+ipv6 route vrf INET 2001:DB8:32::/48 2001:DB8:32:ABCD::1
+!
+!
+!
+control-plane
+!
+!
+line con 0
+ exec-timeout 0 0
+ logging synchronous
+ stopbits 1
+line aux 0
+line vty 0 4
+ exec-timeout 5 0
+ login local
+ transport input ssh
+line vty 5 15
+ exec-timeout 5 0
+ login local
+ transport input ssh
+!
+call-home
+ ! If contact email address in call-home is configured as sch-smart-licensing@cisco.com
+ ! the email address configured in Cisco Smart License Portal will be used as contact email address to send SCH notifications.
+ contact-email-addr sch-smart-licensing@cisco.com
+ profile "CiscoTAC-1"
+  active
+  destination transport-method http
+!
+!
+!
+!
+!
+!
+end
+

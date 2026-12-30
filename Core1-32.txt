@@ -1,0 +1,289 @@
+!
+version 17.6
+service timestamps debug datetime msec
+service timestamps log datetime msec
+! Call-home is enabled by Smart-Licensing.
+service call-home
+platform qfp utilization monitor load 80
+platform punt-keepalive disable-kernel-core
+!
+hostname Core1
+!
+boot-start-marker
+boot-end-marker
+!
+!
+!
+no aaa new-model
+!
+!
+!         
+!
+!
+!
+!
+no ip domain lookup
+ip domain name ontariotechu.ca
+!
+!
+!
+login block-for 120 attempts 3 within 60
+login on-success log
+ipv6 unicast-routing
+!
+!
+!
+!
+!
+!
+!
+subscriber templating
+vtp version 1
+multilink bundle-name authenticated
+!         
+!
+
+!
+!
+license udi pid C8200L-1N-4T sn FJC3005197A
+memory free low-watermark processor 67706
+!
+diagnostic bootup level minimal
+!
+spanning-tree extend system-id
+!
+username admin privilege 15 password 0 CaseStudy2026
+!
+redundancy
+ mode none
+!
+!
+!
+!
+!
+!
+!
+!
+interface Loopback0
+ ip address 10.32.255.1 255.255.255.255
+ ipv6 address FE80::1 link-local
+ ipv6 address 2001:DB8:32:FFFF::1/128
+ no shut
+!
+interface GigabitEthernet0/0/0
+ ip address 10.32.8.1 255.255.255.252
+ negotiation auto
+ ipv6 address FE80::1 link-local
+ ipv6 address 2001:DB8:32:A::1/64
+ no shut
+!
+interface GigabitEthernet0/0/1
+ ip address 10.32.4.193 255.255.255.252
+ negotiation auto
+ ipv6 address FE80::1 link-local
+ ipv6 address 2001:DB8:32:4::1/64
+ ospfv3 32 ipv6 area 0
+ ospfv3 32 ipv4 area 0
+ no shut
+!
+interface GigabitEthernet0/0/2
+ no ip address
+ shutdown
+ negotiation auto
+!
+interface GigabitEthernet0/0/3
+ no ip address
+ shutdown
+ negotiation auto
+!
+interface Serial0/1/0
+ bandwidth 64
+ ip address 10.32.8.5 255.255.255.252
+ ipv6 address FE80::1 link-local
+ ipv6 address 2001:DB8:32:B::/64
+ ipv6 address 2001:DB8:32:B::1/64
+ no shut
+!
+interface Serial0/1/1
+ bandwidth 64
+ ip address 10.32.8.9 255.255.255.252
+ ipv6 address FE80::1 link-local
+ ipv6 address 2001:DB8:32:8::1/64
+ no shut
+!
+!
+router eigrp OntarioTech2026
+ !
+ address-family ipv4 unicast autonomous-system 532
+  !
+  af-interface default
+   authentication mode hmac-sha-256 Case$tudy26
+   hello-interval 1
+   hold-time 5
+  exit-af-interface
+  !
+  af-interface Loopback0
+   passive-interface
+  exit-af-interface
+  !
+  af-interface GigabitEthernet0/0/0
+   summary-address 10.32.0.0 255.255.248.0
+  exit-af-interface
+  !
+  af-interface Serial0/1/0
+   summary-address 10.32.0.0 255.255.248.0
+  exit-af-interface
+  !
+  af-interface Serial0/1/1
+   summary-address 10.32.0.0 255.255.248.0
+  exit-af-interface
+  !
+  topology base
+   redistribute ospfv3 32 metric 1000000 100 255 1 1500 route-map OSPF-EIGRP
+   offset-list 1 in 2000000000 GigabitEthernet0/0/0 
+  exit-af-topology
+  network 10.32.8.1 0.0.0.0
+  network 10.32.8.5 0.0.0.0
+  network 10.32.8.9 0.0.0.0
+  network 10.32.255.1 0.0.0.0
+  eigrp router-id 32.1.1.1
+ exit-address-family
+ !
+ address-family ipv6 unicast autonomous-system 532
+  !
+  af-interface default
+   authentication mode hmac-sha-256 Case$tudy26
+   hello-interval 1
+   hold-time 5
+  exit-af-interface
+  !
+  af-interface Serial0/1/0
+   summary-address 2001:DB8:32::/56
+  exit-af-interface
+  !
+  af-interface Serial0/1/1
+   summary-address 2001:DB8:32::/56
+  exit-af-interface
+  !
+  topology base
+   redistribute ospf 32 metric 1000000 100 255 1 1500 route-map OSPF-EIGRP-IPV6
+  exit-af-topology
+ exit-address-family
+!
+router ospfv3 32
+ router-id 32.1.1.1
+ !
+ address-family ipv4 unicast
+  redistribute eigrp 532 route-map EIGRP-OSPF
+  default-information originate
+  router-id 32.1.1.1
+  auto-cost reference-bandwidth 20000
+  area 32 nssa no-summary
+ exit-address-family
+ !
+ address-family ipv6 unicast
+  default-information originate
+  redistribute eigrp 532 route-map EIGRP-OSPF-IPV6
+  router-id 32.1.1.1
+  auto-cost reference-bandwidth 20000
+  area 32 nssa no-summary
+ exit-address-family
+!
+ip local policy route-map LOCAL-PBR-CORE1
+ip http server
+ip http authentication local
+ip http secure-server
+ip forward-protocol nd
+ip ssh version 2
+!
+!
+ip access-list extended PBR-CORE1-EDGE1
+ 10 permit ip host 10.32.255.1 host 10.32.255.3
+!
+!
+ip prefix-list ROUTER-LOOPBACKS seq 10 permit 10.32.255.1/32
+ip prefix-list ROUTER-LOOPBACKS seq 20 permit 10.32.255.2/32
+ip prefix-list ROUTER-LOOPBACKS seq 30 permit 10.32.255.3/32
+ip access-list standard 1
+ 10 permit 10.160.42.0 0.0.0.255
+ip access-list standard 10
+ 10 permit 10.32.255.5
+ 20 permit 10.32.255.6
+ 30 permit 10.32.255.7
+ 40 permit 10.32.255.8
+!
+!
+ipv6 prefix-list ROUTER-LOOPBACKS-IPV6 seq 10 permit 2001:DB8:32:FFFF::1/128
+ipv6 prefix-list ROUTER-LOOPBACKS-IPV6 seq 20 permit 2001:DB8:32:FFFF::2/128
+ipv6 prefix-list ROUTER-LOOPBACKS-IPV6 seq 30 permit 2001:DB8:32:FFFF::3/128
+route-map EIGRP-OSPF-V4 deny 10 
+ match ip address prefix-list ROUTER-LOOPBACKS
+!
+route-map EIGRP-OSPF-V6 deny 10 
+ match ipv6 address prefix-list ROUTER-LOOPBACKS-IPV6
+!
+route-map LOCAL-PBR-CORE1 permit 10 
+ match ip address PBR-CORE1-EDGE1
+ set interface Serial0/1/1
+!
+route-map OSPF-EIGRP-IPV6 deny 10 
+ match ipv6 address FILTER-SWITCHES
+!
+route-map OSPF-EIGRP-IPV6 permit 20 
+!
+route-map EIGRP-OSPF-IPV6 deny 10 
+ match ipv6 address prefix-list ROUTER-LOOPBACKS-IPV6
+!
+route-map EIGRP-OSPF-IPV6 permit 20 
+!
+route-map EIGRP-OSPF- deny 10 
+ match ip address prefix-list ROUTER-LOOPBACKS
+!
+route-map OSPF-EIGRP deny 10 
+ match ip address 10
+!
+route-map OSPF-EIGRP permit 20 
+!
+route-map EIGRP-OSPF permit 20 
+!
+!
+!
+ipv6 access-list FILTER-SWITCHES
+ sequence 10 permit ipv6 host 2001:DB8:32:FFFF::5 any
+ sequence 20 permit ipv6 host 2001:DB8:32:FFFF::6 any
+ sequence 30 permit ipv6 host 2001:DB8:32:FFFF::7 any
+ sequence 40 permit ipv6 host 2001:DB8:32:FFFF::8 any
+!
+control-plane
+!
+!
+line con 0
+ exec-timeout 0 0
+ logging synchronous
+ stopbits 1
+line aux 0
+line vty 0 4
+ exec-timeout 5 0
+ login local
+ transport input ssh
+line vty 5 15
+ exec-timeout 5 0
+ login local
+ transport input ssh
+!
+call-home
+ ! If contact email address in call-home is configured as sch-smart-licensing@cisco.com
+ ! the email address configured in Cisco Smart License Portal will be used as contact email address to send SCH notifications.
+ contact-email-addr sch-smart-licensing@cisco.com
+ profile "CiscoTAC-1"
+  active
+  destination transport-method http
+!
+!
+!
+!         
+!
+!
+end
+
+
